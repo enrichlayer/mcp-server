@@ -16,6 +16,8 @@ export interface ToolDef {
   /** REST endpoint the tool wraps — must exist in spec/enrichlayer-api.yaml (checked by npm run check:spec) */
   path: string;
   schema: ZodRawShape;
+  /** Values sent to the API when the caller leaves the parameter out or empty */
+  defaults?: Record<string, string>;
 }
 
 export interface ToolFailureContext {
@@ -43,14 +45,25 @@ export const allToolDefs: ToolDef[] = [
   ...metaToolDefs,
 ];
 
+function withDefaults(
+  params: Record<string, string | undefined>,
+  defaults: Record<string, string> = {},
+) {
+  const filled = { ...params };
+  for (const [key, value] of Object.entries(defaults)) {
+    if (filled[key] === undefined || filled[key] === "") filled[key] = value;
+  }
+  return filled;
+}
+
 export function createToolHandler(
-  def: Pick<ToolDef, "name" | "path">,
+  def: Pick<ToolDef, "name" | "path" | "defaults">,
   onFailure?: ToolFailureReporter,
   request: ToolRequester = makeRequest,
 ) {
   return async (params: Record<string, string | undefined>) => {
     try {
-      const result = await request(def.path, params);
+      const result = await request(def.path, withDefaults(params, def.defaults));
       return { content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }] };
     } catch (error) {
       try {
