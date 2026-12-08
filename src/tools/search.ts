@@ -7,7 +7,7 @@ export const toolDefs: ToolDef[] = [
     name: "enrich_company_search",
     title: "Search Companies",
     description:
-      "Search for companies by various criteria including location, industry, size, funding, and more. Returns professional network URLs. Cost: 3 credits per URL returned. Returns up to page_size results (max 100) per call. If more matches exist, the response includes total_result_count and a next_page URL — pass its next_token back in to page through the full set.",
+      "Search for companies by various criteria including location, industry, size, funding, and more. Returns professional network URLs. Cost: 3 credits per URL returned; enrich_profiles=enrich adds 1 credit per result and use_cache=if-recent adds 1 or 2 credits per result depending on the plan. Returns 10 results per call by default (30 credits at the base cost); set page_size for more (max 100). Before requesting more than 10 or adding those options, tell the user the expected cost. If more matches exist, the response includes total_result_count and a next_page URL — pass its next_token back in to page through the full set.",
     path: "/api/v2/search/company",
     schema: {
       country: z.string().optional().describe("ISO3166 country code, e.g. US"),
@@ -30,11 +30,12 @@ export const toolDefs: ToolDef[] = [
       funding_amount_max: z.string().optional().describe("Maximum funding amount in USD, e.g. 1000000"),
       funding_raised_after: z.string().optional().describe("Funding raised after this date (YYYY-MM-DD), e.g. 2019-12-30"),
       funding_raised_before: z.string().optional().describe("Funding raised before this date (YYYY-MM-DD), e.g. 2019-12-30"),
-      page_size: z.string().optional().describe("Max results per call (1-100, or 1-10 if enriched), e.g. 10"),
+      page_size: z.string().optional().describe("Max results per call (1-100, or 1-10 if enriched). Default 10. Each result costs at least 3 credits."),
       next_token: z.string().optional().describe("Pagination cursor for the next page. Omit for the first page. Take the value from the next_token query param inside the previous response's next_page URL. When set, the search filter params are ignored (they are encoded in the token); page_size and enrich_profiles still apply."),
       enrich_profiles: z.enum(["skip", "enrich"]).optional().describe("Return complete profile data."),
       use_cache: z.enum(["if-present", "if-recent"]).optional().describe("Cache freshness guarantee."),
     },
+    defaults: { page_size: "10" },
   },
 
   // 24. Search People
@@ -42,7 +43,7 @@ export const toolDefs: ToolDef[] = [
     name: "enrich_person_search",
     title: "Search People",
     description:
-      "Search for people by various criteria including name, location, education, role, company, and more. Returns professional network URLs. Cost: 3 credits per URL returned. Returns up to page_size results (max 100) per call. If more matches exist, the response includes total_result_count and a next_page URL — pass its next_token back in to page through the full set.",
+      "Search for people by various criteria including name, location, education, role, company, and more. Returns professional network URLs. Cost: 3 credits per URL returned. Returns 10 results per call by default (up to 30 credits); set page_size for more (max 100). Before requesting more than 10, tell the user the expected cost. If more matches exist, the response includes total_result_count and a next_page URL — pass its next_token back in to page through the full set.",
     path: "/api/v2/search/person",
     schema: {
       country: z.string().optional().describe("ISO3166 country code, e.g. US"),
@@ -71,8 +72,9 @@ export const toolDefs: ToolDef[] = [
       industries: z.string().optional().describe("Inferred industry (Boolean search)."),
       interests: z.string().optional().describe("Interests (Boolean search)."),
       skills: z.string().optional().describe("Skills (Boolean search)."),
-      page_size: z.string().optional().describe("Max results per call (1-100), e.g. 10"),
+      page_size: z.string().optional().describe("Max results per call (1-100). Default 10. Each result costs 3 credits."),
       next_token: z.string().optional().describe("Pagination cursor for the next page. Omit for the first page. Take the value from the next_token query param inside the previous response's next_page URL. When set, the search filter params are ignored (they are encoded in the token); page_size still applies."),
     },
+    defaults: { page_size: "10" },
   },
 ];
