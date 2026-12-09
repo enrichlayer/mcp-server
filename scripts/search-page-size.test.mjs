@@ -10,7 +10,7 @@ async function sentParams(name, params) {
   const sent = [];
   const handler = createToolHandler(findTool(name), undefined, async (path, query) => {
     sent.push(query);
-    return { results: [] };
+    return { data: { results: [] }, creditCost: null };
   });
   await handler(params);
   return sent[0];

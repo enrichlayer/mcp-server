@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { ZodRawShape } from "zod";
-import { makeRequest } from "../client.js";
+import { type ApiResult, creditsChargedLine, makeRequest } from "../client.js";
 import { toolDefs as companyToolDefs } from "./company.js";
 import { toolDefs as personToolDefs } from "./person.js";
 import { toolDefs as contactToolDefs } from "./contact.js";
@@ -33,7 +33,7 @@ export type ToolFailureReporter = (
 type ToolRequester = (
   path: string,
   params: Record<string, string | undefined>,
-) => Promise<unknown>;
+) => Promise<ApiResult>;
 
 export const allToolDefs: ToolDef[] = [
   ...companyToolDefs,
@@ -63,8 +63,12 @@ export function createToolHandler(
 ) {
   return async (params: Record<string, string | undefined>) => {
     try {
-      const result = await request(def.path, withDefaults(params, def.defaults));
-      return { content: [{ type: "text" as const, text: JSON.stringify(result, null, 2) }] };
+      const { data, creditCost } = await request(def.path, withDefaults(params, def.defaults));
+      const content = [{ type: "text" as const, text: JSON.stringify(data, null, 2) }];
+      if (creditCost !== null) {
+        content.push({ type: "text" as const, text: creditsChargedLine(creditCost) });
+      }
+      return { content };
     } catch (error) {
       try {
         onFailure?.(error, { name: def.name, path: def.path });
