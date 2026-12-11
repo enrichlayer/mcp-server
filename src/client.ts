@@ -2,11 +2,28 @@ import { getCurrentApiKey } from "./auth/context.js";
 
 const BASE_URL = "https://enrichlayer.com";
 const TIMEOUT_MS = 30_000;
+const CREDIT_COST_HEADER = "x-enrichlayer-credit-cost";
+
+export interface ApiResult {
+  data: unknown;
+  creditCost: number | null;
+}
+
+export function creditsChargedLine(creditCost: number): string {
+  return `Credits charged for this call: ${creditCost}`;
+}
+
+function readCreditCost(headers: Headers): number | null {
+  const raw = headers.get(CREDIT_COST_HEADER);
+  if (raw === null || raw.trim() === "") return null;
+  const cost = Number(raw);
+  return Number.isFinite(cost) ? cost : null;
+}
 
 export async function makeRequest(
   path: string,
   params: Record<string, string | undefined>,
-): Promise<unknown> {
+): Promise<ApiResult> {
   const apiKey = getCurrentApiKey() || process.env.ENRICH_LAYER_API_KEY;
   if (!apiKey) {
     throw new Error(
@@ -39,6 +56,7 @@ export async function makeRequest(
     });
 
     const body = await response.text();
+    const creditCost = readCreditCost(response.headers);
 
     if (!response.ok) {
       let detail = body;
@@ -48,12 +66,13 @@ export async function makeRequest(
       } catch {
         // use raw body
       }
+      const message = `Enrich Layer API error ${response.status}: ${detail}`;
       throw new Error(
-        `Enrich Layer API error ${response.status}: ${detail}`,
+        creditCost === null ? message : `${message}\n${creditsChargedLine(creditCost)}`,
       );
     }
 
-    return JSON.parse(body);
+    return { data: JSON.parse(body), creditCost };
   } catch (error) {
     if (error instanceof Error && error.name === "AbortError") {
       throw new Error(`Enrich Layer API request timed out after ${TIMEOUT_MS / 1000}s`);
