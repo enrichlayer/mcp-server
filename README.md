@@ -154,10 +154,12 @@ This calls `enrich_credit_balance` to show your remaining API credits. Costs 0 c
 
 | Tool | Description | Credits |
 |------|-------------|---------|
-| `enrich_person_profile` | Get structured person data from URL | 1 |
+| `enrich_person_profile` | Get structured person data from URL | 1 base; +1 with `use_cache=if-recent` |
 | `enrich_person_lookup` | Look up person by name + company | 2 |
 | `enrich_person_picture` | Get person profile picture URL | 0 |
 | `enrich_role_lookup` | Find person by role at company | 3 |
+
+For `enrich_person_profile`, explicitly setting `use_cache=if-present` costs only the 1 base credit before optional enrichments. Omitting `use_cache` uses your account's configured freshness default. New accounts default to `if-recent`, so a basic request with `use_cache` omitted normally costs 2 credits before optional enrichments.
 
 ### Contact (6 tools)
 
