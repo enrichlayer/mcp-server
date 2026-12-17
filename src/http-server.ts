@@ -20,6 +20,7 @@ const { version } = createRequire(import.meta.url)("../package.json") as {
 
 const AUTH_BASE_URL = process.env.AUTH_BASE_URL || "http://localhost:3001";
 const MCP_BASE_URL = process.env.MCP_BASE_URL || "http://localhost:3000";
+const MCP_PATH = "/mcp";
 const RESOURCE_METADATA_PATH = "/.well-known/oauth-protected-resource";
 const HTTP_SHUTDOWN_TIMEOUT_MS = 2_000;
 
@@ -54,9 +55,11 @@ function isMalformedJson(error: unknown): boolean {
 export function createHttpApp(sentry: McpSentry): Express {
   const app = createMcpExpressApp({ host: "0.0.0.0" });
 
-  app.get(RESOURCE_METADATA_PATH, (_req, res) => {
+  // RFC 9728: clients try the path-suffixed document first, then the root one.
+  app.get([`${RESOURCE_METADATA_PATH}${MCP_PATH}`, RESOURCE_METADATA_PATH], (_req, res) => {
     res.json({
-      resource: MCP_BASE_URL,
+      // Must equal the URL the user enters in Claude, path included.
+      resource: `${MCP_BASE_URL}${MCP_PATH}`,
       authorization_servers: [AUTH_BASE_URL],
       scopes_supported: ["api"],
       resource_name: "Enrich Layer MCP Server",
@@ -65,11 +68,11 @@ export function createHttpApp(sentry: McpSentry): Express {
   });
 
   app.post(
-    "/mcp",
+    MCP_PATH,
     requireBearerAuth({
       verifier: { verifyAccessToken },
       requiredScopes: ["api"],
-      resourceMetadataUrl: `${MCP_BASE_URL}${RESOURCE_METADATA_PATH}`,
+      resourceMetadataUrl: `${MCP_BASE_URL}${RESOURCE_METADATA_PATH}${MCP_PATH}`,
     }),
     async (req, res) => {
       try {
@@ -123,6 +126,17 @@ export function createHttpApp(sentry: McpSentry): Express {
       }
     },
   );
+
+  // Stateless mode has no stream to open (GET) and no session to end (DELETE).
+  const methodNotAllowed = (_req: Request, res: Response): void => {
+    res.status(405).set("Allow", "POST").json({
+      jsonrpc: "2.0",
+      error: { code: -32000, message: "Method not allowed. Use POST." },
+      id: null,
+    });
+  };
+  app.get(MCP_PATH, methodNotAllowed);
+  app.delete(MCP_PATH, methodNotAllowed);
 
   app.get("/health", (_req, res) => {
     res.json({ status: "ok", server: "enrich-layer-mcp", version });
