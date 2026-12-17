@@ -100,7 +100,7 @@ export const toolDefs: ToolDef[] = [
     name: "enrich_employee_search",
     title: "Search Employees",
     description:
-      "Search employees by keyword at a specific company. Uses boolean search syntax for job titles. Cost: 10 credits per request plus 6 credits per employee returned; country adds 3 and enrich_profiles=enrich adds 1 per employee. Returns up to 10 employees by default.",
+      "Search employees by keyword at a specific company. Uses boolean search syntax for job titles. Cost: 10 credits per request plus 6 credits per employee returned; country adds 3 per employee returned, enrich_profiles=enrich adds 1 per employee returned, and resolve_numeric_id=true adds 2 per request. Returns up to 10 employees by default.",
     path: "/api/v2/company/employee/search/",
     schema: {
       company_profile_url: z.string().describe("Professional network company URL"),
