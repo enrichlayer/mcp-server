@@ -86,7 +86,7 @@ export function registerAll(server: McpServer, onFailure?: ToolFailureReporter) 
       def.name,
       def.description,
       def.schema,
-      { title: def.title, readOnlyHint: true, openWorldHint: true },
+      { title: def.title, readOnlyHint: true, destructiveHint: false, openWorldHint: true },
       createToolHandler(def, onFailure),
     );
   }

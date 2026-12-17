@@ -148,7 +148,7 @@ This calls `enrich_credit_balance` to show your remaining API credits. Costs 0 c
 | `enrich_company_picture` | Get company profile picture URL | 0 |
 | `enrich_employee_list` | List employees of a company | 3/employee |
 | `enrich_employee_count` | Get employee count | 1 |
-| `enrich_employee_search` | Search employees by keyword | 10 |
+| `enrich_employee_search` | Search employees by keyword | 10 + 6/employee |
 
 ### Person (4 tools)
 
@@ -208,7 +208,7 @@ HTTPS. When optional Sentry self-reporting is configured, scrubbed operational
 failure telemetry may be sent to the configured Sentry project; it is separate
 from the API request path and can be disabled by omitting `SENTRY_DSN`.
 
-For the full privacy policy, see [enrichlayer.com/privacy](https://enrichlayer.com/privacy).
+For the full privacy policy, see [enrichlayer.com/privacy-policy](https://enrichlayer.com/privacy-policy).
 
 ## Development
 

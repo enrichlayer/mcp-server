@@ -22,7 +22,7 @@ export const toolDefs: ToolDef[] = [
     description: "Look up a person's professional network profile by their phone number. Cost: 3 credits.",
     path: "/api/v2/resolve/phone",
     schema: {
-      phone_number: z.string().describe("E.164 formatted phone number, e.g. +14155552671"),
+      phone_number: z.string().describe("E.164 formatted phone number, e.g. +12025550123"),
     },
   },
 
@@ -34,7 +34,6 @@ export const toolDefs: ToolDef[] = [
     path: "/api/v2/profile/email",
     schema: {
       profile_url: z.string().describe("Professional network profile URL"),
-      callback_url: z.string().optional().describe("Webhook URL for async notification."),
     },
   },
 

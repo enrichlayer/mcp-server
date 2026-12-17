@@ -74,6 +74,7 @@ export const toolDefs: ToolDef[] = [
       resolve_numeric_id: z.enum(["false", "true"]).optional().describe("Enable numeric ID support for the company URL."),
       sort_by: z.enum(["recently-joined", "recently-left", "oldest", "none"]).optional().describe("Sorting option for results."),
       use_cache: z.enum(["if-present", "if-recent"]).optional().describe("Cache freshness guarantee."),
+      after: z.string().optional().describe("Pagination cursor for the next page. Omit for the first page. Take the value from the after query param inside the previous response's next_page URL."),
     },
   },
 
@@ -81,7 +82,7 @@ export const toolDefs: ToolDef[] = [
   {
     name: "enrich_employee_count",
     title: "Get Employee Count",
-    description: "Get the number of employees at a company. Cost: 1 credit.",
+    description: "Get the number of employees at a company. Cost: 1 credit with the default options.",
     path: "/api/v2/company/employees/count",
     schema: {
       url: z.string().describe("Professional network company URL"),
@@ -89,8 +90,9 @@ export const toolDefs: ToolDef[] = [
       coy_name_match: z.enum(["include", "exclude"]).optional().describe("Include profiles matching company name."),
       employment_status: z.enum(["current", "past", "all"]).optional().describe("Filter by employment status."),
       estimated_employee_count: z.enum(["include", "exclude"]).optional().describe("Include estimated count from profile."),
-      use_cache: z.enum(["if-present", "if-recent"]).optional().describe("Cache freshness guarantee."),
+      use_cache: z.enum(["if-present", "if-recent"]).optional().describe("Cache freshness: if-present (default) reads from cache; if-recent also requires estimated_employee_count=include."),
     },
+    defaults: { use_cache: "if-present" },
   },
 
   // 7. Search Employees
@@ -98,7 +100,7 @@ export const toolDefs: ToolDef[] = [
     name: "enrich_employee_search",
     title: "Search Employees",
     description:
-      "Search employees by keyword at a specific company. Uses boolean search syntax for job titles. Cost: 10 credits per request.",
+      "Search employees by keyword at a specific company. Uses boolean search syntax for job titles. Cost: 10 credits per request plus 6 credits per employee returned; country adds 3 per employee returned, enrich_profiles=enrich adds 1 per employee returned, and resolve_numeric_id=true adds 2 per request. Returns up to 10 employees by default.",
     path: "/api/v2/company/employee/search/",
     schema: {
       company_profile_url: z.string().describe("Professional network company URL"),

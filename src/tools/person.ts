@@ -16,7 +16,6 @@ export const toolDefs: ToolDef[] = [
       extra: z.enum(["exclude", "include"]).optional().describe("Extra details (gender, birth date, industry, interests). Costs 1 extra credit."),
       personal_contact_number: z.enum(["exclude", "include"]).optional().describe("Include personal phone numbers. Costs 1 extra credit per number."),
       personal_email: z.enum(["exclude", "include"]).optional().describe("Include personal emails. Costs 1 extra credit per email."),
-      skills: z.enum(["exclude", "include"]).optional().describe("Include skills data. No extra credit charged."),
       use_cache: z.enum(["if-present", "if-recent"]).optional().describe("Cache freshness: if-present costs 1 base credit; if-recent adds 1 credit. If omitted, uses your account's configured freshness default. New accounts default to if-recent (2 credits before optional enrichments)."),
     },
   },

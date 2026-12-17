@@ -1,5 +1,6 @@
 import type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js";
-import { jwtVerify } from "jose";
+import { InvalidTokenError } from "@modelcontextprotocol/sdk/server/auth/errors.js";
+import { errors as joseErrors, jwtVerify } from "jose";
 
 interface TokenExtra {
   api_key: string;
@@ -16,13 +17,23 @@ if (!process.env.AUTH_JWT_SECRET) {
 export async function verifyAccessToken(token: string): Promise<AuthInfo> {
   const { payload } = await jwtVerify(token, AUTH_JWT_SECRET, {
     algorithms: ["HS256"],
+  }).catch((error: unknown) => {
+    // The SDK middleware answers 401 only for InvalidTokenError; anything else
+    // becomes a 500, and clients refresh a token only on a 401.
+    if (error instanceof joseErrors.JWTExpired) {
+      throw new InvalidTokenError("Access token has expired");
+    }
+    if (error instanceof joseErrors.JOSEError) {
+      throw new InvalidTokenError("Access token is invalid");
+    }
+    throw error;
   });
 
   if (typeof payload.sub !== "string" || !payload.sub) {
-    throw new Error("Missing sub claim in JWT");
+    throw new InvalidTokenError("Access token is missing the sub claim");
   }
   if (typeof payload.api_key !== "string" || !payload.api_key) {
-    throw new Error("Missing api_key claim in JWT");
+    throw new InvalidTokenError("Access token is missing the api_key claim");
   }
 
   return {

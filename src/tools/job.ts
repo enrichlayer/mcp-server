@@ -28,6 +28,7 @@ export const toolDefs: ToolDef[] = [
       flexibility: z.enum(["remote", "on-site", "hybrid", "anything"]).optional().describe("Job flexibility."),
       geo_id: z.string().optional().describe("geo_id of the location to search, e.g. 92000000"),
       keyword: z.string().optional().describe("Keyword to search for, e.g. engineer"),
+      pagination: z.string().optional().describe("Pagination cursor for the next page. Omit for the first page. Take the value from the pagination query param inside the previous response's next_page_api_url."),
     },
   },
 
