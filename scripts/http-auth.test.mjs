@@ -314,3 +314,13 @@ test("the issuer settings are all required and the issuer must not end with a sl
   assert.throws(() => issuerConfig({ ...settings, AUTH_ISSUER: "http://auth.example.com" }), /must be an https URL/);
   assert.equal(issuerConfig(settings).issuer, "https://auth.example.com");
 });
+
+test("the server refuses to start when MCP_BASE_URL ends with a slash", async () => {
+  process.env.MCP_BASE_URL = "https://mcp.example.com/";
+
+  try {
+    await assert.rejects(startHttpServer({ port: 0, sentry }), { message: "MCP_BASE_URL must not end with a slash: https://mcp.example.com/" });
+  } finally {
+    process.env.MCP_BASE_URL = "https://mcp.example.com";
+  }
+});

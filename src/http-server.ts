@@ -57,6 +57,7 @@ export function createHttpApp(sentry: McpSentry): Express {
   const issuer = issuerConfig();
   const mcpBaseUrl = process.env.MCP_BASE_URL?.trim();
   if (!mcpBaseUrl) throw new Error("Set MCP_BASE_URL to the public address of this server, without a trailing slash.");
+  if (mcpBaseUrl.endsWith("/")) throw new Error(`MCP_BASE_URL must not end with a slash: ${mcpBaseUrl}`);
   const exchanger = tokenExchanger(issuer);
   const app = createMcpExpressApp({ host: "0.0.0.0" });
 
