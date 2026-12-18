@@ -6,8 +6,11 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { createMcpExpressApp } from "@modelcontextprotocol/sdk/server/express.js";
 import { requireBearerAuth } from "@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js";
 import { createServer } from "./server.js";
+import { SignInRequiredError } from "./client.js";
 import { authContext } from "./auth/context.js";
-import { getApiKey, verifyAccessToken } from "./auth/verifier.js";
+import { tokenExchanger } from "./auth/exchange.js";
+import { issuerConfig } from "./auth/issuer.js";
+import { tokenCredentials, tokenVerifier } from "./auth/token.js";
 import {
   createMcpSentry,
   safeErrorForLog,
@@ -18,10 +21,8 @@ const { version } = createRequire(import.meta.url)("../package.json") as {
   version: string;
 };
 
-const AUTH_BASE_URL = process.env.AUTH_BASE_URL || "http://localhost:3001";
-const MCP_BASE_URL = process.env.MCP_BASE_URL || "http://localhost:3000";
-const MCP_PATH = "/mcp";
-const RESOURCE_METADATA_PATH = "/.well-known/oauth-protected-resource";
+const MCP_PATH = "/v2/mcp";
+const RESOURCE_METADATA_PATH = `/.well-known/oauth-protected-resource${MCP_PATH}`;
 const HTTP_SHUTDOWN_TIMEOUT_MS = 2_000;
 
 interface HttpErrorLike {
@@ -53,16 +54,20 @@ function isMalformedJson(error: unknown): boolean {
 }
 
 export function createHttpApp(sentry: McpSentry): Express {
+  const issuer = issuerConfig();
+  const mcpBaseUrl = process.env.MCP_BASE_URL?.trim();
+  if (!mcpBaseUrl) throw new Error("Set MCP_BASE_URL to the public address of this server, without a trailing slash.");
+  const exchanger = tokenExchanger(issuer);
   const app = createMcpExpressApp({ host: "0.0.0.0" });
 
-  // RFC 9728: clients try the path-suffixed document first, then the root one.
-  app.get([`${RESOURCE_METADATA_PATH}${MCP_PATH}`, RESOURCE_METADATA_PATH], (_req, res) => {
+  // RFC 9728: the document of this path only; the root document belongs to another server on the same host.
+  app.get(RESOURCE_METADATA_PATH, (_req, res) => {
     res.json({
       // Must equal the URL the user enters in Claude, path included.
-      resource: `${MCP_BASE_URL}${MCP_PATH}`,
-      authorization_servers: [AUTH_BASE_URL],
+      resource: `${mcpBaseUrl}${MCP_PATH}`,
+      authorization_servers: [issuer.issuer],
       scopes_supported: ["api"],
-      resource_name: "Enrich Layer MCP Server",
+      resource_name: "Enrich Layer MCP Server (v2)",
       resource_documentation: "https://enrichlayer.com/docs",
     });
   });
@@ -70,17 +75,19 @@ export function createHttpApp(sentry: McpSentry): Express {
   app.post(
     MCP_PATH,
     requireBearerAuth({
-      verifier: { verifyAccessToken },
+      verifier: tokenVerifier(issuer),
       requiredScopes: ["api"],
-      resourceMetadataUrl: `${MCP_BASE_URL}${RESOURCE_METADATA_PATH}${MCP_PATH}`,
+      resourceMetadataUrl: `${mcpBaseUrl}${RESOURCE_METADATA_PATH}`,
     }),
     async (req, res) => {
       try {
-        const apiKey = getApiKey(req.auth!);
-        await authContext.run({ apiKey }, async () => {
+        const credentials = tokenCredentials(req.auth!, exchanger);
+        await authContext.run({ credentials }, async () => {
           try {
             const server = createServer({
               onToolFailure: (error, tool) => {
+                // A revoked grant is a matter for the user, not a fault of this server.
+                if (error instanceof SignInRequiredError) return;
                 sentry.captureRequestFailure(error, {
                   method: req.method,
                   path: req.path,

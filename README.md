@@ -86,15 +86,33 @@ Add to your VS Code MCP settings (`.vscode/mcp.json`):
 }
 ```
 
+### Hosted server
+
+Enrich Layer runs this server at `https://mcp.enrichlayer.com/v2/mcp`. Add it as a custom connector in Claude (or any MCP client that supports remote servers) with that address. The client opens the Enrich Layer sign-in page, and you sign in with your Enrich Layer account; there is no API key to copy. Calls are charged to your account like any other API call.
+
+To end access, remove the connector. If a tool answers that your sign-in is no longer valid, remove the connector and add it again.
+
+Local use with `ENRICH_LAYER_API_KEY` (npx, `.mcpb`, Claude Code and the editors above) is unchanged.
+
 ### Remote HTTP Server
 
-For remote deployments, the server also supports Streamable HTTP transport:
+To run the Streamable HTTP transport yourself:
 
 ```bash
 npm run start:http
 ```
 
-This starts an Express server on port 3000 (configurable via `PORT` env var) with a `/mcp` endpoint for JSON-RPC and a `/health` endpoint for health checks.
+This starts an Express server on port 3000 (configurable via `PORT` env var) with a `/v2/mcp` endpoint for JSON-RPC, its OAuth protected-resource document at `/.well-known/oauth-protected-resource/v2/mcp`, and a `/health` endpoint for health checks.
+
+The server accepts the ES256 access tokens of an Enrich Layer sign-in service and exchanges them, at the time of a tool call, for a token the API accepts. It never uses `ENRICH_LAYER_API_KEY` for a signed-in request. It refuses to start unless all of these are set:
+
+- `MCP_BASE_URL`: the public address of the server, without a trailing slash
+- `AUTH_ISSUER`: the sign-in service (`https://auth.enrichlayer.com`), exactly as in the `iss` of its tokens
+- `AUTH_MCP_AUDIENCE`: the audience of its tokens for this server
+- `AUTH_API_AUDIENCE`: the audience of the token the API accepts
+- `AUTH_MCP_CLIENT_ID` and `AUTH_MCP_CLIENT_SECRET`: the client registration of this server with the sign-in service
+
+Tokens of the earlier sign-in (HS256, `AUTH_JWT_SECRET`, `AUTH_BASE_URL`) are no longer accepted.
 
 ### Optional Sentry self-reporting
 
