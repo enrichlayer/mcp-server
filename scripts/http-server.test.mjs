@@ -4,6 +4,13 @@ import net from "node:net";
 import { test } from "node:test";
 import { startHttpServer } from "../build/http-server.js";
 
+process.env.AUTH_ISSUER = "https://auth.example.com";
+process.env.AUTH_MCP_AUDIENCE = "https://mcp.example.com";
+process.env.AUTH_API_AUDIENCE = "https://api.example.com";
+process.env.AUTH_MCP_CLIENT_ID = "test-client";
+process.env.AUTH_MCP_CLIENT_SECRET = "test-secret";
+process.env.MCP_BASE_URL = "https://mcp.example.com";
+
 test("HTTP server shutdown invokes the Sentry flush boundary", async () => {
   const calls = [];
   const sentry = {
@@ -60,7 +67,7 @@ test("malformed JSON is a client parse error and is not reported to Sentry", asy
   const port = typeof address === "object" ? address.port : address;
 
   try {
-    const response = await fetch(`http://127.0.0.1:${port}/mcp`, {
+    const response = await fetch(`http://127.0.0.1:${port}/v2/mcp`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: "{",
@@ -109,7 +116,7 @@ test("HTTP shutdown force-closes a connection that never completes its body", as
   try {
     await once(socket, "connect");
     socket.write(
-      "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{",
+      "POST /v2/mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{",
     );
     const startedAt = Date.now();
     await started.shutdown();

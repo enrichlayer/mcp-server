@@ -1,12 +1,20 @@
-import { getCurrentApiKey } from "./auth/context.js";
+import { getCurrentCredentials } from "./auth/context.js";
 
-const BASE_URL = "https://enrichlayer.com";
+const BASE_URL = process.env.ENRICH_LAYER_API_BASE_URL || "https://enrichlayer.com";
 const TIMEOUT_MS = 30_000;
 const CREDIT_COST_HEADER = "x-enrichlayer-credit-cost";
 
 export interface ApiResult {
   data: unknown;
   creditCost: number | null;
+}
+
+/** The signed-in user's grant is gone or was refused; they have to sign in again. Not a fault of this server. */
+export class SignInRequiredError extends Error {
+  constructor() {
+    super("Your Enrich Layer sign-in is no longer valid. Disconnect and reconnect the connector to sign in again.");
+    this.name = "SignInRequiredError";
+  }
 }
 
 export function creditsChargedLine(creditCost: number): string {
@@ -24,12 +32,20 @@ export async function makeRequest(
   path: string,
   params: Record<string, string | undefined>,
 ): Promise<ApiResult> {
-  const apiKey = getCurrentApiKey() || process.env.ENRICH_LAYER_API_KEY;
-  if (!apiKey) {
-    throw new Error(
-      "ENRICH_LAYER_API_KEY environment variable is not set. " +
-        "Get your API key at https://enrichlayer.com/dashboard?utm_source=mcp&utm_medium=integration&utm_campaign=dashboard",
-    );
+  // A signed-in request never falls back to the API key of the environment.
+  const credentials = getCurrentCredentials();
+  let authorization: string;
+  if (credentials) {
+    authorization = await credentials.authorization();
+  } else {
+    const apiKey = process.env.ENRICH_LAYER_API_KEY;
+    if (!apiKey) {
+      throw new Error(
+        "ENRICH_LAYER_API_KEY environment variable is not set. " +
+          "Get your API key at https://enrichlayer.com/dashboard?utm_source=mcp&utm_medium=integration&utm_campaign=dashboard",
+      );
+    }
+    authorization = `Bearer ${apiKey}`;
   }
 
   // Build query string, skipping empty values
@@ -49,7 +65,7 @@ export async function makeRequest(
     const response = await fetch(url, {
       method: "GET",
       headers: {
-        Authorization: `Bearer ${apiKey}`,
+        Authorization: authorization,
         Accept: "application/json",
       },
       signal: controller.signal,
@@ -59,6 +75,10 @@ export async function makeRequest(
     const creditCost = readCreditCost(response.headers);
 
     if (!response.ok) {
+      if (credentials && (response.status === 401 || response.status === 403)) {
+        credentials.rejected(authorization);
+      }
+      if (credentials && response.status === 401) throw new SignInRequiredError();
       let detail = body;
       try {
         const parsed = JSON.parse(body);
