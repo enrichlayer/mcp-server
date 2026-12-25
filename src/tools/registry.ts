@@ -1,5 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { ZodRawShape } from "zod";
+import { z, type ZodRawShape } from "zod";
 import { type ApiResult, creditsChargedLine, makeRequest } from "../client.js";
 import { toolDefs as companyToolDefs } from "./company.js";
 import { toolDefs as personToolDefs } from "./person.js";
@@ -80,13 +80,29 @@ export function createToolHandler(
   };
 }
 
+/** Refuses parameters the tool does not have: dropping one would run, and charge for, a different query than the caller asked for. */
+function strictSchema(shape: ZodRawShape) {
+  return z
+    .object(shape, {
+      errorMap: (issue, ctx) => ({
+        message:
+          issue.code === z.ZodIssueCode.unrecognized_keys
+            ? `Unknown parameter${issue.keys.length > 1 ? "s" : ""}: ${issue.keys.join(", ")}. Nothing was looked up or charged.`
+            : ctx.defaultError,
+      }),
+    })
+    .strict();
+}
+
 export function registerAll(server: McpServer, onFailure?: ToolFailureReporter) {
   for (const def of allToolDefs) {
-    server.tool(
+    server.registerTool(
       def.name,
-      def.description,
-      def.schema,
-      { title: def.title, readOnlyHint: true, destructiveHint: false, openWorldHint: true },
+      {
+        description: def.description,
+        inputSchema: strictSchema(def.schema),
+        annotations: { title: def.title, readOnlyHint: true, destructiveHint: false, openWorldHint: true },
+      },
       createToolHandler(def, onFailure),
     );
   }
